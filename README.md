@@ -1,6 +1,6 @@
-# Plane Radar v2
+# Plane Radar v3
 
-Firmware for an **ESP32-C3 Super Mini** with a **1.28″ round GC9A01** display (240×240): a live ADS-B radar centred on your location. This is a reworked copy of [MatixYo/ESP32-Plane-Radar](https://github.com/MatixYo/ESP32-Plane-Radar) — same hardware and wiring, new Wi-Fi setup, new settings page, and on-screen feed diagnostics.
+Firmware for an **ESP32-C6 Seed Xiao** with a **2.1″ round GC9B72** display (360x360): a live ADS-B radar centred on your location. This is a reworked copy of [MatixYo/ESP32-Plane-Radar](https://github.com/MatixYo/ESP32-Plane-Radar) and [resusone/ESP32-Plane-Radar-v2] (https://github.com/resusone/ESP32-Plane-Radar-v2) — different hardware and wiring, same Wi-Fi setup, some new settings on settings page.
 
 <p align="center">
   <img src="docs/plane-radar-timelapse.gif" width="400" alt="Time-lapse of the radar on the round display, tracking about ten aircraft at the 100 km range">
@@ -17,7 +17,7 @@ Download `plane-radar-v2.0.1.bin` from the [Releases](../../releases) page. It i
 
 1. Open a web flasher such as [esptool-js](https://espressif.github.io/esptool-js/) in Chrome or Edge.
 2. Put the board in download mode: hold **BOOT**, tap **RESET**, release BOOT.
-3. Connect, choose the `.bin`, set the flash address to **`0x0`**, and program. Chip is ESP32-C3, 4 MB.
+3. Connect, choose the `.bin`, set the flash address to **`0x0`**, and program. Chip is ESP32-C6, 4 MB.
 4. Press **RESET**.
 
 If you don't erase the flash first, your Wi-Fi and location from the original firmware are kept.
@@ -61,7 +61,7 @@ The original firmware defaulted to a 10 km ring centred on Amsterdam. Away from 
 - **Right now** — verdict, aircraft list, connection details
 - **Wi-Fi** — scan, signal strength, change network
 - **Your location** — type or paste coordinates, search a town, or estimate from your internet address
-- **Radar display** — range, km/miles, number of labels, runways, aircraft on the ground, data source, Wi-Fi transmit power, red/blue swap
+- **Radar display** — range, km/miles, aircraft model, altitude, speed, number of labels, runways, aircraft on the ground, data source, Wi-Fi transmit power, red/blue swap, screen brightness
 - **Device** — restart, erase
 
 If aircraft show as blue rather than red, toggle **Swap red and blue**.
@@ -79,27 +79,26 @@ If aircraft show as blue rather than red, toggle **Swap red and blue**.
 - Dead-reckoning corrected for longitude away from the equator.
 - Holding BOOT no longer wipes location and settings unless you keep holding.
 
-## Tested board
+## What changed from v2
 
-Reported working on 2026-10-10 with this board (details from esptool-js):
+- Modified to make it work with a Xiao Seeed Studio ESP32-C6
+- Modified to work with a 2.1" TFT round GC9B72 display
+- Added option to dim display
+- Added toggle to show Altitide, Speed, Aircraft model in the settings page
 
-- ESP32-C3 (QFN32), revision v0.4, 40 MHz crystal
-- Embedded flash 4 MB (XMC), flash ID 164020
-- Native USB serial, VendorID 0x303a / ProductID 0x1001
-- Flashed with esptool-js at 921600 baud
 
 ## Wiring (unchanged)
 
-| Display | ESP32-C3 |
-|---------|----------|
+| Display | ESP32-C6 | Lable |
+|---------|----------|-------|
 | VCC | 3V3 |
 | GND | GND |
-| RST | GPIO 0 |
-| CS | GPIO 1 |
-| DC | GPIO 10 |
-| SDA (MOSI) | GPIO 3 |
-| SCL (SCLK) | GPIO 4 |
-| BOOT (user) | GPIO 9 |
+| RST | GPIO 0 | D0
+| CS | GPIO 2 | D2
+| DC | GPIO 1 | D1
+| SDA (MOSI) | GPIO 22 | D4
+| SCL (SCLK) | GPIO 23 | D5
+| BL | GPIO 21 | D3
 
 ## Build
 
@@ -109,16 +108,6 @@ python3 -m venv .venv && .venv/bin/pip install platformio
 ./scripts/merge-firmware.sh       # writes release/plane-radar-v2.0.1.bin
 .venv/bin/pio device monitor      # serial log, 115200 baud
 ```
-
-On Apple Silicon without Rosetta, PlatformIO's `toolchain-riscv32-esp` is Intel-only. Replace the contents of `~/.platformio/packages/toolchain-riscv32-esp` with Espressif's `riscv32-esp-elf-gcc8_4_0-esp-2021r2-patch5-macos-arm64` release (keep `package.json`).
-
-### Desktop tools (`sim/`)
-
-| Command | What it does |
-|---|---|
-| `sim/render_screens.sh out feed.json` | Renders every device screen to PNG using the real UI code (needs SDL2). |
-| `python3 sim/mock_device.py` | Fake device API for working on `data/portal.html`; open `http://localhost:8642/?scene=portal`. |
-| `sim/feed_test.cpp` | Runs a captured feed reply through the firmware's parser. |
 
 ## Data and privacy
 

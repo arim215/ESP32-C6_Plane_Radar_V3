@@ -3,17 +3,17 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENV="${PIOENV:-supermini}"
+ENV="${PIOENV:-xiao_c6}"
 NO_BUILD=0
-OUT="${ROOT}/release/plane-radar-v2.0.1.bin"
+OUT="${ROOT}/release/plane-radar-v3.bin"
 
 usage() {
   cat <<'EOF'
 Usage: scripts/merge-firmware.sh [options]
 
   --no-build     Skip pio run (merge only; firmware must already be built)
-  --env NAME     PlatformIO env (default: supermini)
-  -o PATH        Output file (default: release/plane-radar-v2.0.1.bin)
+  --env NAME     PlatformIO env (default: xiao_c6)
+  -o PATH        Output file (default: release/plane-radar-v3.bin)
   -h, --help     Show this help
 EOF
 }
@@ -34,6 +34,8 @@ elif command -v pio >/dev/null 2>&1; then
   PIO=pio
 elif [[ -x "${HOME}/.platformio/penv/bin/pio" ]]; then
   PIO="${HOME}/.platformio/penv/bin/pio"
+elif [[ -x "${HOME}/.platformio/penv/Scripts/pio.exe" ]]; then
+  PIO="${HOME}/.platformio/penv/Scripts/pio.exe"
 else
   echo "PlatformIO (pio) not found in PATH" >&2
   exit 1
@@ -56,4 +58,4 @@ fi
 mkdir -p "$(dirname "$OUT")"
 cp "$MERGED" "$OUT"
 echo "Wrote ${OUT}"
-echo "Flash at offset 0x0 with chip ESP32-C3, 4MB flash (Web Serial flasher)."
+echo "Flash at offset 0x0 with chip ESP32-C6, 4MB flash (Web Serial flasher)."

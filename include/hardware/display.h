@@ -6,6 +6,9 @@ extern LGFX tft;
 
 void displayInit();
 
+/** Backlight level in percent (10-100). Safe to call before displayInit(). */
+void displaySetBrightness(uint8_t percent);
+
 /**
  * With kDisplayRgbOrder set the usual GC9A01 module shows red and blue
  * exchanged, so every UI colour goes through displayColor(), which swaps the

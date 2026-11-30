@@ -101,6 +101,10 @@ void fillSettings(JsonObject out) {
   out["source"] = static_cast<uint8_t>(services::settings::feedSource());
   out["labels"] = services::settings::maxLabels();
   out["labels_max"] = services::settings::kMaxLabelsLimit;
+  out["show_type"] = services::settings::showType();
+  out["show_alt"] = services::settings::showAltitude();
+  out["speed_mode"] = static_cast<uint8_t>(services::settings::speedMode());
+  out["brightness"] = services::settings::brightness();
   out["swap_rb"] = services::settings::swapRedBlue();
   out["wifi_power"] = static_cast<uint8_t>(services::settings::wifiPower());
 }
@@ -241,6 +245,22 @@ void handleSettingsPost() {
     return;
   }
 
+  double speed_mode = 0.0;
+  if (s_server.hasArg("speed_mode") &&
+      !parseNumber(s_server.arg("speed_mode"), 0,
+                   services::settings::kSpeedModeCount - 1, &speed_mode)) {
+    sendError(400, "Unknown speed setting.");
+    return;
+  }
+
+  double brightness = services::settings::kBrightnessMax;
+  if (s_server.hasArg("brightness") &&
+      !parseNumber(s_server.arg("brightness"), services::settings::kBrightnessMin,
+                   services::settings::kBrightnessMax, &brightness)) {
+    sendError(400, "Brightness must be between 10 and 100.");
+    return;
+  }
+
   double wifi_power = 0.0;
   if (s_server.hasArg("wifi_power") &&
       !parseNumber(s_server.arg("wifi_power"), 0,
@@ -280,6 +300,20 @@ void handleSettingsPost() {
   }
   if (s_server.hasArg("labels")) {
     services::settings::setMaxLabels(static_cast<uint8_t>(labels));
+  }
+  if (s_server.hasArg("show_type")) {
+    services::settings::setShowType(argBool("show_type"));
+  }
+  if (s_server.hasArg("show_alt")) {
+    services::settings::setShowAltitude(argBool("show_alt"));
+  }
+  if (s_server.hasArg("speed_mode")) {
+    services::settings::setSpeedMode(static_cast<services::settings::SpeedMode>(
+        static_cast<uint8_t>(speed_mode)));
+  }
+  if (s_server.hasArg("brightness")) {
+    services::settings::setBrightness(static_cast<uint8_t>(brightness));
+    displaySetBrightness(services::settings::brightness());
   }
   if (s_server.hasArg("swap_rb")) {
     services::settings::setSwapRedBlue(argBool("swap_rb"));

@@ -55,6 +55,7 @@ label:first-child{margin-top:0}
 input[type=text],input[type=password],input[type=search],select{
   width:100%;background:var(--field);color:var(--text);border:1px solid var(--line);
   border-radius:10px;padding:11px 12px;font:inherit;min-height:46px}
+input[type=range]{width:100%;accent-color:var(--blue);min-height:34px;margin:2px 0 0}
 input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .row{display:flex;gap:10px}
 .row>*{flex:1;min-width:0}
@@ -193,10 +194,22 @@ body.portal #wifi{order:-1}
     <option value="2">adsb.lol only</option>
   </select>
   <div class="checks">
+    <label class="check"><input type="checkbox" id="showtype"><span>Show aircraft model<small>For example B738, under the callsign</small></span></label>
+    <label class="check"><input type="checkbox" id="showalt"><span>Show altitude<small>Feet, under the callsign</small></span></label>
+    <div class="speedrow" style="border-top:1px solid var(--line);padding:11px 0">
+      <label for="speedmode">Ground speed in the label</label>
+      <select id="speedmode">
+        <option value="0">Off</option>
+        <option value="1">On the altitude line (35000 ft 450kt)</option>
+        <option value="2">On its own line (450kt)</option>
+      </select>
+    </div>
     <label class="check"><input type="checkbox" id="runways"><span>Show airport runways<small>Major airports inside the range</small></span></label>
     <label class="check"><input type="checkbox" id="ground"><span>Show aircraft on the ground<small>Taxiing and parked aircraft near an airport</small></span></label>
     <label class="check"><input type="checkbox" id="swap"><span>Swap red and blue<small>Change this if aircraft look blue instead of red</small></span></label>
   </div>
+  <label for="bright">Screen brightness <span id="bright-val" style="color:var(--text)">100%</span></label>
+  <input type="range" id="bright" min="10" max="100" step="5" value="100">
 </section>
 
 <section id="device" aria-labelledby="h-device">
@@ -347,6 +360,8 @@ function fillSettings(s){
   l.value=s.labels;
   $("units").value=s.miles?1:0;$("source").value=s.source;$("wifipower").value=s.wifi_power;
   $("runways").checked=s.runways;$("ground").checked=s.ground;$("swap").checked=s.swap_rb;
+  $("bright").value=s.brightness;text($("bright-val"),s.brightness+"%");
+  $("showtype").checked=s.show_type;$("showalt").checked=s.show_alt;$("speedmode").value=s.speed_mode;
   text($("loc-note"),!s.loc_set?"Not set yet. The radar is centred on this spot; a suburb-level position is plenty."
     :s.loc_approx?"This was estimated from your internet address and may be a long way off. Enter your real location for an accurate picture."
     :"The radar is centred on this spot. A suburb-level position is plenty.");
@@ -357,7 +372,8 @@ function loadSettings(){return api("/api/settings").then(fillSettings)}
 function save(){
   var lat=$("lat").value.trim(),lon=$("lon").value.trim(),body={
     range:$("range").value,wifi_power:$("wifipower").value,miles:$("units").value,labels:$("labels").value,source:$("source").value,
-    runways:$("runways").checked?1:0,ground:$("ground").checked?1:0,swap_rb:$("swap").checked?1:0};
+    runways:$("runways").checked?1:0,ground:$("ground").checked?1:0,swap_rb:$("swap").checked?1:0,
+    show_type:$("showtype").checked?1:0,show_alt:$("showalt").checked?1:0,speed_mode:$("speedmode").value,brightness:$("bright").value};
   if(lat||lon){body.lat=lat;body.lon=lon;body.loc_approx=locApprox?1:0}
   $("save").disabled=true;
   api("/api/settings",body).then(function(s){fillSettings(s);msg("loc-msg","ok","Saved. The radar updates within a few seconds.");poll()},
@@ -373,8 +389,9 @@ function setLocation(lat,lon,approx){
     if(m){$("lat").value=m[1];$("lon").value=m[2]}
     locApprox=false;setDirty(true)})
 });
-["range","units","labels","source","wifipower","runways","ground","swap"].forEach(function(id){
+["range","units","labels","source","wifipower","runways","ground","swap","showtype","showalt","speedmode","bright"].forEach(function(id){
   $(id).addEventListener("change",function(){setDirty(true)})});
+$("bright").addEventListener("input",function(){text($("bright-val"),this.value+"%")});
 $("save").addEventListener("click",save);
 $("discard").addEventListener("click",function(){msg("loc-msg");loadSettings()});
 

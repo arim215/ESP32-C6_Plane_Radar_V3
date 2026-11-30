@@ -14,7 +14,7 @@ def merge_firmware(source, target, env):
     esptool = join(env.PioPlatform().get_package_dir("tool-esptoolpy"), "esptool.py")
     boot_app0 = join(framework_dir, "tools", "partitions", "boot_app0.bin")
     merged = join(build_dir, "firmware-merged.bin")
-    mcu = env.BoardConfig().get("build.mcu", "esp32c3")
+    mcu = env.BoardConfig().get("build.mcu", "esp32c6")
     flash_size = env.BoardConfig().get("upload.flash_size", "4MB")
 
     bootloader = join(build_dir, "bootloader.bin")

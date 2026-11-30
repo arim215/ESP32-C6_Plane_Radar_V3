@@ -9,7 +9,7 @@ namespace config {
 constexpr char kFirmwareVersion[] = "2.0.1";
 /** Sent with every outbound HTTP request. adsb.lol rejects the stock
  *  "ESP32HTTPClient" agent with 403, so this must stay a custom string. */
-constexpr char kUserAgent[] = "PlaneRadar/2.0 (ESP32-C3)";
+constexpr char kUserAgent[] = "PlaneRadar/2.0 (ESP32-C6)";
 
 // --- Wi-Fi portal ---
 constexpr char kPortalApName[] = "PlaneRadar-Setup";
@@ -46,7 +46,7 @@ constexpr int kWifiRssiWeak = -78;
 /** How often Auto re-checks the signal. */
 constexpr unsigned long kWifiPowerCheckMs = 30000;
 
-// --- BOOT button (ESP32-C3 Super Mini, active LOW) ---
+// --- BOOT button (XIAO ESP32-C6, active LOW) ---
 constexpr gpio_num_t kBootPin = GPIO_NUM_9;
 /** Ignore BOOT taps shorter than this (debounce). */
 constexpr unsigned long kBootTapMinMs = 40UL;
@@ -61,22 +61,24 @@ constexpr unsigned long kInfoScreenMs = 12000UL;
 
 // --- Display: GC9A01 1.28" round 240×240 (SPI) ---
 constexpr gpio_num_t kDisplayPinRst = GPIO_NUM_0;
-constexpr gpio_num_t kDisplayPinCs = GPIO_NUM_1;
-constexpr gpio_num_t kDisplayPinDc = GPIO_NUM_10;
-constexpr gpio_num_t kDisplayPinMosi = GPIO_NUM_3;  // display SDA
-constexpr gpio_num_t kDisplayPinSclk = GPIO_NUM_4;  // display SCL
+constexpr gpio_num_t kDisplayPinCs = GPIO_NUM_2;
+constexpr gpio_num_t kDisplayPinDc = GPIO_NUM_1;
+constexpr gpio_num_t kDisplayPinMosi = GPIO_NUM_22;  // display SDA
+constexpr gpio_num_t kDisplayPinSclk = GPIO_NUM_23;  // display SCL                                                                 
+constexpr gpio_num_t kDisplayPinBl   = GPIO_NUM_21;  // D3, backlight (optional)
 
-constexpr int kDisplayWidth = 240;
-constexpr int kDisplayHeight = 240;
+constexpr int kDisplayWidth = 360;
+constexpr int kDisplayHeight = 360;
 
+//constexpr uint32_t kDisplaySpiWriteHz = 10000000;
 constexpr uint32_t kDisplaySpiWriteHz = 40000000;
 // GC9A01 modules often need invert + BGR for correct black/green output
-constexpr bool kDisplayInvert = true;
-constexpr bool kDisplayRgbOrder = true;
+constexpr bool kDisplayInvert = false;
+constexpr bool kDisplayRgbOrder = false;
 
 // --- Radar center defaults (overridden via WiFi setup portal) ---
-constexpr double kDefaultRadarLat = 52.3676;
-constexpr double kDefaultRadarLon = 4.9041;
+constexpr double kDefaultRadarLat = 45.5030;
+constexpr double kDefaultRadarLon = -73.6572;
 
 /** Pause between ADS-B polls (public API limit: 1 req/s). */
 constexpr unsigned long kAdsbFetchIntervalMs = 5000;

@@ -4,12 +4,12 @@
 
 namespace ui::radar {
 
-constexpr int kSize = 240;
+constexpr int kSize = 360;
 constexpr int kCenterX = kSize / 2;
 constexpr int kCenterY = kSize / 2;
 
 /** Outermost grid ring (inside edge labels). */
-constexpr int kGridOuterRadius = 107;
+constexpr int kGridOuterRadius = 160;
 
 /** N: offset from top edge (top_center, negative = up). */
 constexpr int kCardinalNorthOffsetY = -1;
@@ -20,7 +20,7 @@ constexpr int kCardinalSouthOffsetY = 3;
 constexpr int kScaleGapFromOuterRing = 6;
 
 /** Target cap height (px) for N/S/E/W. */
-constexpr int kCardinalLabelHeightPx = 14;
+constexpr int kCardinalLabelHeightPx = 21;
 /** Scale label is this many px shorter than cardinals. */
 constexpr int kScaleBelowCardinalPx = 3;
 
@@ -29,12 +29,12 @@ constexpr int kRingCount = 4;
 /** Shared grid stroke: drawWideLine half-width (~2 px total); rings use the same px count. */
 constexpr float kGridStrokeHalfWidth = 1.0f;
 
-constexpr int kCenterDotRadius = 2;
+constexpr int kCenterDotRadius = 3;
 
 /** Filled aircraft symbol (nose triangle). */
-constexpr int kAircraftNoseLenPx = 8;
-constexpr int kAircraftTailLenPx = 3;
-constexpr int kAircraftTailHalfPx = 4;
+constexpr int kAircraftNoseLenPx = 12;
+constexpr int kAircraftTailLenPx = 4;
+constexpr int kAircraftTailHalfPx = 6;
 /** Track vector: ground distance covered in this many seconds at current gs. */
 constexpr float kAircraftTrackHorizonSec = 60.0f;
 /** Minimum visible vector when gs > 0 (px). */
@@ -64,15 +64,15 @@ constexpr int kAircraftInsideRingInsetPx =
     kAircraftNoseLenPx + kAircraftTailHalfPx + 1;
 
 /** Beyond-ring traffic: bearing cues on screen rim (correct direction, fixed radius). */
-constexpr int kBeyondRingDotRadiusPx = 4;
+constexpr int kBeyondRingDotRadiusPx = 6;
 constexpr int kBeyondRingScreenMarginPx = 2;
 /** Target cap height (px) for aircraft tags (bold, slightly above scale label). */
-constexpr int kAircraftTagLabelHeightPx = 13;
+constexpr int kAircraftTagLabelHeightPx = 20;
 
 /** Feed status line ("12 aircraft" / error), between the center and S. */
-constexpr int kStatusLineY = 206;
+constexpr int kStatusLineY = 309;
 /** First row of the "nothing in range" hint. */
-constexpr int kEmptyHintY = 148;
+constexpr int kEmptyHintY = 222;
 
 /** RGB565 palette targets (applied in initPalette). */
 constexpr uint8_t kBgR = 4;

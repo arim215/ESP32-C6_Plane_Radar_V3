@@ -17,6 +17,27 @@ constexpr uint8_t kDefaultMaxLabels = 6;
 
 void init();
 
+/** What goes into each aircraft's label (the callsign is always shown). */
+bool showType();
+void setShowType(bool show);
+bool showAltitude();
+void setShowAltitude(bool show);
+
+enum class SpeedMode : uint8_t {
+  kOff = 0,
+  kSameLine = 1,  // "35000 ft 450kt"
+  kOwnLine = 2,   // extra line: "450kt"
+};
+constexpr uint8_t kSpeedModeCount = 3;
+SpeedMode speedMode();
+void setSpeedMode(SpeedMode mode);
+
+/** Screen backlight, in percent (kBrightnessMin..kBrightnessMax). */
+constexpr uint8_t kBrightnessMin = 10;
+constexpr uint8_t kBrightnessMax = 100;
+uint8_t brightness();
+void setBrightness(uint8_t percent);
+
 /** Show aircraft reporting "ground" (taxiing / parked). */
 bool showGround();
 void setShowGround(bool show);

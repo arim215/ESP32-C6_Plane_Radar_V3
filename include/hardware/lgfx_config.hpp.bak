@@ -1,0 +1,65 @@
+#pragma once
+
+#define LGFX_USE_V1
+#include <LovyanGFX.hpp>
+
+#include "config.h"
+
+struct Panel_GC9B72 : public lgfx::Panel_GC9xxx {
+  Panel_GC9B72() {
+    _cfg.panel_width  = _cfg.memory_width  = 360;
+    _cfg.panel_height = _cfg.memory_height = 360;
+    _cfg.dummy_read_pixel = 16;
+    _nop_closing = false;
+  }
+
+protected:
+  const uint8_t* getInitCommands(uint8_t listno) const override {
+    static constexpr uint8_t list0[] = {
+        // cmd, number_of_args, args...
+        // >>> PASTE THE VENDOR'S GC9B72 INIT SEQUENCE HERE <<<
+        // End the list (and any delays) exactly as Panel_GC9A01 does in
+        // .pio/libdeps/xiao_c6/LovyanGFX/src/lgfx/v1/panel/Panel_GC9A01.hpp
+    };
+    return listno == 0 ? list0 : nullptr;
+  }
+};
+
+class LGFX : public lgfx::LGFX_Device {
+  lgfx::Bus_SPI _bus;
+  Panel_GC9B72 _panel;
+  lgfx::Light_PWM _light;
+
+public:
+  LGFX() {
+    {
+      auto cfg = _bus.config();
+      cfg.spi_host = SPI2_HOST;
+      cfg.freq_write = config::kDisplaySpiWriteHz;
+      cfg.pin_sclk = static_cast<int>(config::kDisplayPinSclk);
+      cfg.pin_mosi = static_cast<int>(config::kDisplayPinMosi);
+      cfg.pin_miso = -1;
+      cfg.pin_dc = static_cast<int>(config::kDisplayPinDc);
+      _bus.config(cfg);
+      _panel.setBus(&_bus);
+    }
+    {
+      auto cfg = _panel.config();
+      cfg.pin_cs = static_cast<int>(config::kDisplayPinCs);
+      cfg.pin_rst = static_cast<int>(config::kDisplayPinRst);
+      cfg.invert = config::kDisplayInvert;
+      cfg.rgb_order = config::kDisplayRgbOrder;
+      _panel.config(cfg);
+    }
+    {
+      auto cfg = _light.config();
+      cfg.pin_bl = static_cast<int>(config::kDisplayPinBl);
+      cfg.invert = false;
+      cfg.freq = 12000;
+      cfg.pwm_channel = 7;
+      _light.config(cfg);
+      _panel.setLight(&_light);
+    }
+    setPanel(&_panel);
+  }
+};

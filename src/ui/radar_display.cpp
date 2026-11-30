@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 
 #include "config.h"
@@ -437,25 +438,51 @@ void applyTagStyle() {
   }
 }
 
-int measureTagBlockWidth(const services::adsb::Aircraft& plane) {
+/** The text rows of one aircraft tag, after applying the display options. */
+struct TagText {
+  char callsign[9];
+  char type[5];
+  char alt[24];    // altitude; with "same line" speed: "35000 ft 450kt"
+  char speed[8];   // "450kt" on its own row
+};
+
+void buildTagText(const services::adsb::Aircraft& plane, TagText* t) {
+  using services::settings::SpeedMode;
+  t->callsign[0] = t->type[0] = t->alt[0] = t->speed[0] = '\0';
+  snprintf(t->callsign, sizeof(t->callsign), "%s", plane.callsign);
+  if (services::settings::showType()) {
+    snprintf(t->type, sizeof(t->type), "%s", plane.type);
+  }
+
+  const SpeedMode mode = services::settings::speedMode();
+  char spd[8] = "";
+  if (mode != SpeedMode::kOff && plane.gs_knots >= 1.0f) {
+    snprintf(spd, sizeof(spd), "%dkt", static_cast<int>(lroundf(plane.gs_knots)));
+  }
+  const bool alt_on =
+      services::settings::showAltitude() && plane.alt[0] != '\0';
+  if (mode == SpeedMode::kSameLine && spd[0] != '\0') {
+    if (alt_on) {
+      snprintf(t->alt, sizeof(t->alt), "%s %s", plane.alt, spd);
+    } else {
+      snprintf(t->alt, sizeof(t->alt), "%s", spd);
+    }
+  } else {
+    if (alt_on) {
+      snprintf(t->alt, sizeof(t->alt), "%s", plane.alt);
+    }
+    if (mode == SpeedMode::kOwnLine) {
+      snprintf(t->speed, sizeof(t->speed), "%s", spd);
+    }
+  }
+}
+
+int measureTagBlockWidth(const TagText& text) {
   applyTagStyle();
   int max_w = 0;
-  if (plane.callsign[0] != '\0') {
-    const int w = s_draw->textWidth(plane.callsign);
-    if (w > max_w) {
-      max_w = w;
-    }
-  }
-  if (plane.type[0] != '\0') {
-    const int w = s_draw->textWidth(plane.type);
-    if (w > max_w) {
-      max_w = w;
-    }
-  }
-  if (plane.alt[0] != '\0') {
-    const int w = s_draw->textWidth(plane.alt);
-    if (w > max_w) {
-      max_w = w;
+  for (const char* row : {text.callsign, text.type, text.alt, text.speed}) {
+    if (row[0] != '\0') {
+      max_w = std::max(max_w, static_cast<int>(s_draw->textWidth(row)));
     }
   }
   return max_w;
@@ -489,9 +516,11 @@ TagLayout layoutAircraftTag(int x, int y,
 
   TagLayout tag;
   tag.line_h = s_draw->fontHeight();
-  tag.width = measureTagBlockWidth(plane);
-  const int lines = (plane.callsign[0] != '\0') + (plane.type[0] != '\0') +
-                    (plane.alt[0] != '\0');
+  TagText text;
+  buildTagText(plane, &text);
+  tag.width = measureTagBlockWidth(text);
+  const int lines = (text.callsign[0] != '\0') + (text.type[0] != '\0') +
+                    (text.alt[0] != '\0') + (text.speed[0] != '\0');
   tag.height = tag.line_h * lines;
 
   const int symbol_half =
@@ -524,9 +553,12 @@ void drawAircraftTag(const TagLayout& tag,
     s_draw->drawString(text, tag.anchor_x, ly);
     ly += tag.line_h;
   };
-  row(plane.callsign, radar::kColorLabel);
-  row(plane.type, radar::kColorTagType);
-  row(plane.alt, radar::kColorTagAltitude);
+  TagText text;
+  buildTagText(plane, &text);
+  row(text.callsign, radar::kColorLabel);
+  row(text.type, radar::kColorTagType);
+  row(text.alt, radar::kColorTagAltitude);
+  row(text.speed, radar::kColorTagAltitude);
 }
 
 struct AircraftDrawItem {

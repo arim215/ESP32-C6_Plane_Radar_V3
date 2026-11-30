@@ -2,6 +2,8 @@
 
 #include <Preferences.h>
 
+#include <algorithm>
+
 #include "config.h"
 
 namespace services::settings {
@@ -14,12 +16,20 @@ constexpr char kKeySource[] = "feedSrc";
 constexpr char kKeyLabels[] = "maxLbl";
 constexpr char kKeySwap[] = "swapRB";
 constexpr char kKeyPower[] = "wifiPwr";
+constexpr char kKeyType[] = "showTyp";
+constexpr char kKeyAlt[] = "showAlt";
+constexpr char kKeySpeed[] = "spdMode";
+constexpr char kKeyBright[] = "bright";
 
 bool s_show_ground = false;
 FeedSource s_source = FeedSource::kAuto;
 uint8_t s_max_labels = kDefaultMaxLabels;
 bool s_swap_red_blue = config::kDisplayRgbOrder;
 WifiPower s_wifi_power = WifiPower::kAuto;
+bool s_show_type = true;
+bool s_show_alt = true;
+SpeedMode s_speed_mode = SpeedMode::kOff;
+uint8_t s_brightness = kBrightnessMax;
 
 }  // namespace
 
@@ -38,7 +48,74 @@ void init() {
   const uint8_t power = prefs.getUChar(kKeyPower, 0);
   s_wifi_power = power < kWifiPowerCount ? static_cast<WifiPower>(power)
                                          : WifiPower::kAuto;
+  s_show_type = prefs.getBool(kKeyType, true);
+  s_show_alt = prefs.getBool(kKeyAlt, true);
+  const uint8_t spd = prefs.getUChar(kKeySpeed, 0);
+  s_speed_mode = spd < kSpeedModeCount ? static_cast<SpeedMode>(spd)
+                                       : SpeedMode::kOff;
+  const uint8_t bright = prefs.getUChar(kKeyBright, kBrightnessMax);
+  s_brightness = std::min<uint8_t>(std::max<uint8_t>(bright, kBrightnessMin),
+                                   kBrightnessMax);
   prefs.end();
+}
+
+uint8_t brightness() { return s_brightness; }
+
+void setBrightness(uint8_t percent) {
+  percent = std::min<uint8_t>(std::max<uint8_t>(percent, kBrightnessMin),
+                              kBrightnessMax);
+  if (percent == s_brightness) {
+    return;
+  }
+  s_brightness = percent;
+  Preferences prefs;
+  if (prefs.begin(kPrefsNamespace, false)) {
+    prefs.putUChar(kKeyBright, percent);
+    prefs.end();
+  }
+}
+
+bool showType() { return s_show_type; }
+
+void setShowType(bool show) {
+  if (show == s_show_type) {
+    return;
+  }
+  s_show_type = show;
+  Preferences prefs;
+  if (prefs.begin(kPrefsNamespace, false)) {
+    prefs.putBool(kKeyType, show);
+    prefs.end();
+  }
+}
+
+bool showAltitude() { return s_show_alt; }
+
+void setShowAltitude(bool show) {
+  if (show == s_show_alt) {
+    return;
+  }
+  s_show_alt = show;
+  Preferences prefs;
+  if (prefs.begin(kPrefsNamespace, false)) {
+    prefs.putBool(kKeyAlt, show);
+    prefs.end();
+  }
+}
+
+SpeedMode speedMode() { return s_speed_mode; }
+
+void setSpeedMode(SpeedMode mode) {
+  if (mode == s_speed_mode ||
+      static_cast<uint8_t>(mode) >= kSpeedModeCount) {
+    return;
+  }
+  s_speed_mode = mode;
+  Preferences prefs;
+  if (prefs.begin(kPrefsNamespace, false)) {
+    prefs.putUChar(kKeySpeed, static_cast<uint8_t>(mode));
+    prefs.end();
+  }
 }
 
 bool showGround() { return s_show_ground; }
@@ -122,8 +199,16 @@ void reset() {
   s_max_labels = kDefaultMaxLabels;
   s_swap_red_blue = config::kDisplayRgbOrder;
   s_wifi_power = WifiPower::kAuto;
+  s_show_type = true;
+  s_show_alt = true;
+  s_speed_mode = SpeedMode::kOff;
+  s_brightness = kBrightnessMax;
   Preferences prefs;
   if (prefs.begin(kPrefsNamespace, false)) {
+    prefs.remove(kKeyType);
+    prefs.remove(kKeyAlt);
+    prefs.remove(kKeySpeed);
+    prefs.remove(kKeyBright);
     prefs.remove(kKeyPower);
     prefs.remove(kKeySwap);
     prefs.remove(kKeyGround);

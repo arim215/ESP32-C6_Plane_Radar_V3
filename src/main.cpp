@@ -158,6 +158,7 @@ void setup() {
   bootButtonInit();
   services::settings::init();
   displaySetSwapRedBlue(services::settings::swapRedBlue());
+  displaySetBrightness(services::settings::brightness());
   displayInit();
   statusScreenSplash(config::kFirmwareVersion);
 

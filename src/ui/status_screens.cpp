@@ -18,18 +18,38 @@ const int kCenterX = config::kDisplayWidth / 2;
 const int kCenterY = config::kDisplayHeight / 2;
 const int kScreenRadius = config::kDisplayWidth / 2;
 
+/** Every pixel size below is authored for a 240 px panel; px() scales it to
+ *  the real one (360 px -> x1.5), so the layout follows config::kDisplayWidth. */
+constexpr float kUiScale = static_cast<float>(config::kDisplayWidth) / 240.0f;
+constexpr int px(int v) {
+  return static_cast<int>(static_cast<float>(v) * kUiScale + 0.5f);
+}
+
+/** Pixel size of data/ui_font.vlw relative to the original 15 px font (the
+ *  font is now 22 px natively). Use 1.0f if you are still on the 15 px font. */
+constexpr float kFontScale = 22.0f / 15.0f;
+
+/** "A tiny bit bigger": text and icons are drawn this much larger than the
+ *  base layout. 1.0 = original size; raise or lower to taste. */
+constexpr float kTextBoost = 1.10f;
+constexpr float kIconBoost = 1.10f;
+/** Icon geometry: like px() but with the icon boost applied. */
+constexpr int ipx(int v) {
+  return static_cast<int>(static_cast<float>(v) * kUiScale * kIconBoost + 0.5f);
+}
+
 /** Keep text this far inside the bezel. */
-constexpr int kTextInsetPx = 9;
+constexpr int kTextInsetPx = px(9);
 /** Smallest scale drawRow() shrinks to before it starts clipping. */
 constexpr float kMinTextSize = 0.62f;
 
-constexpr int kRimOuterRadius = 119;
-constexpr int kRimInnerRadius = 116;
+constexpr int kRimOuterRadius = px(119);
+constexpr int kRimInnerRadius = px(116);
 
 constexpr int kSpinnerDotCount = 10;
-constexpr int kSpinnerRadius = 111;
-constexpr int kSpinnerDotRadius = 3;
-constexpr int kSpinnerEraseRadius = 5;
+constexpr int kSpinnerRadius = px(111);
+constexpr int kSpinnerDotRadius = ipx(3);
+constexpr int kSpinnerEraseRadius = ipx(5);
 constexpr float kSpinnerStepDeg = 6.0f;
 
 struct SpinnerDot {
@@ -54,10 +74,16 @@ uint16_t colInfo() { return displayColor(90, 200, 255); }
 
 void setTextStyle(float size) {
   if (displayFontIsSmooth()) {
-    displayFontSetSmoothSize(tft, size);
+    displayFontSetSmoothSize(tft, size * kUiScale / kFontScale * kTextBoost);
   } else {
-    displayFontSetBitmap(tft, size >= 1.1f ? &fonts::FreeSansBold12pt7b
-                                           : &fonts::FreeSansBold9pt7b);
+    const bool big = size >= 1.1f;
+    if (kUiScale >= 1.25f) {
+      displayFontSetBitmap(tft, big ? &fonts::FreeSansBold18pt7b
+                                    : &fonts::FreeSansBold12pt7b);
+    } else {
+      displayFontSetBitmap(tft, big ? &fonts::FreeSansBold12pt7b
+                                    : &fonts::FreeSansBold9pt7b);
+    }
   }
 }
 
@@ -79,6 +105,7 @@ void drawRow(const char* text, int y, float size, uint16_t fg) {
   if (text == nullptr || text[0] == '\0') {
     return;
   }
+  y = px(y);  // callers pass rows in 240 px layout units
   char buf[48];
   snprintf(buf, sizeof(buf), "%s", text);
 
@@ -116,29 +143,31 @@ void beginScreen(uint16_t rim_color) {
 }
 
 void drawCheckIcon(int cx, int cy, uint16_t color) {
-  tft.fillSmoothCircle(cx, cy, 17, color);
+  tft.fillSmoothCircle(cx, cy, ipx(17), color);
   const uint16_t bg = colBackground();
-  tft.drawWideLine(cx - 8, cy, cx - 2, cy + 6, 2.0f, bg);
-  tft.drawWideLine(cx - 2, cy + 6, cx + 8, cy - 6, 2.0f, bg);
+  const float w = 2.0f * kUiScale * kIconBoost;
+  tft.drawWideLine(cx - ipx(8), cy, cx - ipx(2), cy + ipx(6), w, bg);
+  tft.drawWideLine(cx - ipx(2), cy + ipx(6), cx + ipx(8), cy - ipx(6), w, bg);
 }
 
 void drawCrossIcon(int cx, int cy, uint16_t color) {
-  tft.fillSmoothCircle(cx, cy, 17, color);
+  tft.fillSmoothCircle(cx, cy, ipx(17), color);
   const uint16_t bg = colBackground();
-  tft.drawWideLine(cx - 6, cy - 6, cx + 6, cy + 6, 2.0f, bg);
-  tft.drawWideLine(cx - 6, cy + 6, cx + 6, cy - 6, 2.0f, bg);
+  const float w = 2.0f * kUiScale * kIconBoost;
+  tft.drawWideLine(cx - ipx(6), cy - ipx(6), cx + ipx(6), cy + ipx(6), w, bg);
+  tft.drawWideLine(cx - ipx(6), cy + ipx(6), cx + ipx(6), cy - ipx(6), w, bg);
 }
 
 /** Small radar glyph: rings, a sweep and a target blip. */
 void drawRadarIcon(int cx, int cy) {
   const uint16_t ring = colRing();
-  tft.drawCircle(cx, cy, 26, ring);
-  tft.drawCircle(cx, cy, 25, ring);
-  tft.drawCircle(cx, cy, 16, ring);
-  tft.drawCircle(cx, cy, 7, ring);
-  tft.drawWideLine(cx, cy, cx + 17, cy - 19, 1.0f, colOk());
-  tft.fillSmoothCircle(cx - 10, cy - 8, 3, colError());
-  tft.fillSmoothCircle(cx, cy, 2, colText());
+  tft.drawCircle(cx, cy, ipx(26), ring);
+  tft.drawCircle(cx, cy, ipx(25), ring);
+  tft.drawCircle(cx, cy, ipx(16), ring);
+  tft.drawCircle(cx, cy, ipx(7), ring);
+  tft.drawWideLine(cx, cy, cx + ipx(17), cy - ipx(19), 1.0f * kUiScale, colOk());
+  tft.fillSmoothCircle(cx - ipx(10), cy - ipx(8), ipx(3), colError());
+  tft.fillSmoothCircle(cx, cy, ipx(2), colText());
 }
 
 void eraseSpinnerDots() {
@@ -200,7 +229,7 @@ void drawRimProgress(float from_fraction, float to_fraction, uint16_t color) {
 
 void statusScreenSplash(const char* version) {
   beginScreen(colRing());
-  drawRadarIcon(kCenterX, 72);
+  drawRadarIcon(kCenterX, px(72));
   drawRow("Plane Radar", 128, 1.45f, colText());
   char line[24];
   snprintf(line, sizeof(line), "v%s", version != nullptr ? version : "");
@@ -218,12 +247,12 @@ void statusScreenPortal(const char* ap_name, const char* ip,
 
   // Version-3 code (29 modules) at 4 px per module, on a white card that
   // doubles as the quiet zone phones need to lock on.
-  constexpr int kQrPx = 116;
-  constexpr int kCardPad = 8;
+  constexpr int kQrPx = px(116);  // 29 modules x 6 px at 360 px
+  constexpr int kCardPad = px(8);
   constexpr int kCardSize = kQrPx + kCardPad * 2;
-  constexpr int kCardTop = 36;
+  constexpr int kCardTop = px(36);
   const int card_left = kCenterX - kCardSize / 2;
-  tft.fillSmoothRoundRect(card_left, kCardTop, kCardSize, kCardSize, 8,
+  tft.fillSmoothRoundRect(card_left, kCardTop, kCardSize, kCardSize, px(8),
                           tft.color565(255, 255, 255));
 
   char payload[80];
@@ -267,7 +296,7 @@ void statusScreenConnectingTick() {
 void statusScreenConnected(const char* ssid, const char* ip,
                            const char* host) {
   beginScreen(colOk());
-  drawCheckIcon(kCenterX, 46, colOk());
+  drawCheckIcon(kCenterX, px(46), colOk());
   drawRow("Connected", 88, 1.2f, colOk());
   drawRow(ssid, 114, 0.9f, colText());
   drawRow("Settings page:", 144, 0.75f, colDim());
@@ -277,7 +306,7 @@ void statusScreenConnected(const char* ssid, const char* ip,
 
 void statusScreenConnectFailed(const char* ssid, const char* reason) {
   beginScreen(colError());
-  drawCrossIcon(kCenterX, 46, colError());
+  drawCrossIcon(kCenterX, px(46), colError());
   drawRow("Can't connect", 88, 1.15f, colError());
   drawRow(ssid, 114, 0.9f, colText());
   drawRow(reason, 142, 0.9f, colAccent());
