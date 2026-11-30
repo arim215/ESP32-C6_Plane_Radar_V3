@@ -87,7 +87,7 @@ If aircraft show as blue rather than red, toggle **Swap red and blue**.
 - Added toggle to show Altitide, Speed, Aircraft model in the settings page
 
 
-## Wiring (unchanged)
+## Wiring
 
 | Display | ESP32-C6 | Lable |
 |---------|----------|-------|
