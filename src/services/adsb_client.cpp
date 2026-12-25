@@ -286,13 +286,15 @@ void runAttempt(const String& url, double lat, double lon, Aircraft* parsed,
   }
 }
 
+volatile bool s_paused = false;
+
 void fetchTask(void*) {
   unsigned long last_request_ms = 0;
   for (;;) {
     uint32_t wait_ms = 1000;
     const bool online = WiFi.status() == WL_CONNECTED &&
                         WiFi.localIP() != IPAddress(0, 0, 0, 0);
-    if (online) {
+    if (online && !s_paused) {
       const unsigned long since = millis() - last_request_ms;
       if (last_request_ms != 0 && since < kMinRequestGapMs) {
         vTaskDelay(pdMS_TO_TICKS(kMinRequestGapMs - since));
@@ -329,6 +331,13 @@ void startTask(RadiusFn radius_km) {
     // The HTTPS request blocks for a second or more; its own task keeps the
     // radar redrawing (dead-reckoned) throughout.
     xTaskCreate(fetchTask, "adsb", kTaskStackBytes, nullptr, 1, &s_task);
+  }
+}
+
+void setPaused(bool paused) {
+  s_paused = paused;
+  if (!paused) {
+    requestRefresh();
   }
 }
 

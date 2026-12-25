@@ -16,4 +16,7 @@ void start(bool captive);
 /** Stop serving; waits for a request in progress to finish. */
 void stop();
 
+/** Firmware upload progress, 0..100, or -1 when no upload is running. */
+int updateProgress();
+
 }  // namespace web

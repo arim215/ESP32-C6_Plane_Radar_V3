@@ -15,6 +15,7 @@
 #include "services/network.h"
 #include "services/radar_location.h"
 #include "services/settings.h"
+#include "services/web_portal.h"
 #include "ui/radar_display.h"
 #include "ui/radar_range.h"
 #include "ui/status_screens.h"
@@ -30,6 +31,8 @@ bool g_info_visible = false;
 unsigned long g_info_since_ms = 0;
 unsigned long g_last_info_draw_ms = 0;
 bool g_auto_locate_tried = false;
+/** Last progress step drawn during a firmware upload, or -1. */
+int g_ota_step = -1;
 
 float fetchRadiusKm() { return ui::radar::fetchRadiusKm(); }
 
@@ -173,6 +176,26 @@ void setup() {
 }
 
 void loop() {
+  // A firmware upload owns the screen; everything else waits.
+  const int ota = web::updateProgress();
+  if (ota >= 0) {
+    if (ota / 10 != g_ota_step) {
+      g_ota_step = ota / 10;
+      char pct[8];
+      snprintf(pct, sizeof(pct), "%d%%", g_ota_step * 10);
+      statusScreenMessage("Updating", pct, "Keep it powered");
+    }
+    delay(50);
+    return;
+  }
+  if (g_ota_step >= 0) {
+    // The upload finished or failed: drop button presses made meanwhile.
+    g_ota_step = -1;
+    bootButtonConsumeTap();
+    bootButtonConsumeInfoPress();
+    redrawRadarNow();
+  }
+
   if (bootButtonHeldMs() >= config::kBootSetupHoldMs) {
     handleLongHold();
   }

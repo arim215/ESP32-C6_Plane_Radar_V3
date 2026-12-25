@@ -1,6 +1,6 @@
 # Plane Radar v3
 
-Firmware for an **ESP32-C6 Seed Xiao** with a **2.1″ round GC9B72** display (360x360): a live ADS-B radar centred on your location. This is a reworked copy of [MatixYo/ESP32-Plane-Radar](https://github.com/MatixYo/ESP32-Plane-Radar) and [resusone/ESP32-Plane-Radar-v2] (https://github.com/resusone/ESP32-Plane-Radar-v2) — different hardware and wiring, same Wi-Fi setup, some new settings on settings page.
+Firmware for an **ESP32-C6 Seed Xiao** with a **2.1″ round GC9B72** display (360x360): a live ADS-B radar centred on your location. This is a reworked copy of [MatixYo/ESP32-Plane-Radar](https://github.com/MatixYo/ESP32-Plane-Radar) and [resusone/ESP32-Plane-Radar-v2](https://github.com/resusone/ESP32-Plane-Radar-v2) — different hardware and wiring, same Wi-Fi setup, some new settings on settings page.
 
 <p align="center">
   <img src="docs/plane-radar-timelapse.gif" width="400" alt="Time-lapse of the radar on the round display, tracking about ten aircraft at the 100 km range">
@@ -11,16 +11,78 @@ Screens rendered by the desktop simulator:
 ![Setup and status screens](docs/screens-setup.png)
 ![Radar screens](docs/screens-radar.png)
 
-## Flash it
+## Features
 
-Download `plane-radar-v2.0.1.bin` from the [Releases](../../releases) page. It is a single merged image.
+- Live ADS-B radar centred on your location, with ranges from 5 to 150 km
+- Settings page with Wi-Fi setup, location, display options and diagnostics
+- Optional labels for aircraft model, altitude and ground speed
+- Adjustable screen brightness
+- **New:** firmware updates over Wi-Fi from the settings page, with progress on the page and the radar screen
 
-1. Open a web flasher such as [esptool-js](https://espressif.github.io/esptool-js/) in Chrome or Edge.
-2. Put the board in download mode: hold **BOOT**, tap **RESET**, release BOOT.
-3. Connect, choose the `.bin`, set the flash address to **`0x0`**, and program. Chip is ESP32-C6, 4 MB.
-4. Press **RESET**.
+## Build and update
 
-If you don't erase the flash first, your Wi-Fi and location from the original firmware are kept.
+There are two ways to put firmware on the board:
+
+| Method | When to use it | Settings |
+|---|---|---|
+| USB cable | First install, the switch to the OTA partition layout, or recovery | Kept with PlatformIO Upload, erased by the merged image |
+| Over the air (OTA) | Every later update, from the web page | Kept |
+
+### Set up once
+
+1. Install [Visual Studio Code](https://code.visualstudio.com/).
+2. In **Extensions**, install **PlatformIO IDE**, then restart VS Code if asked.
+3. Choose **File → Open Folder** and pick the folder that contains `platformio.ini`.
+4. Wait for PlatformIO to download the ESP32 tools and libraries. The first time takes several minutes and needs internet.
+
+### Compile
+
+1. Click **Build** (the check mark in the bottom bar), or open **PlatformIO: New Terminal** and run `pio run`.
+2. Wait for `SUCCESS`. The output is in `.pio/build/xiao_c6/`:
+
+| File | Use |
+|---|---|
+| `firmware.bin` | OTA updates from the web page |
+| `firmware-merged.bin` | Web flasher over USB, at address `0x0`. Create it with `pio run -t merge` |
+
+The app must fit in one 1.875 MB slot. The `Flash:` line at the end of the build shows how much is used.
+
+If you edit `data/portal.html`, just build again. It is compressed and embedded automatically.
+
+### Update by USB cable
+
+1. Connect the XIAO with a USB-C data cable (some cables only charge).
+2. Click **Upload** (the arrow in the bottom bar), or run `pio run -t upload`.
+3. To watch the log, run `pio device monitor` (115200 baud).
+
+If the upload can't connect, hold **BOOT**, tap **RESET**, release **BOOT**, and upload again. Press **RESET** when it finishes.
+
+**Upgrading from a version without OTA:** do one USB upload first, because the partition table changed and OTA can't replace it. Don't erase the flash if you want to keep your settings.
+
+### Flash without PlatformIO
+
+Use a merged image (`firmware-merged.bin`) with [esptool-js](https://espressif.github.io/esptool-js/) in Chrome or Edge:
+
+1. Hold **BOOT**, tap **RESET**, release **BOOT**.
+2. Connect, choose the file, set the address to **`0x0`** and program. Chip is ESP32-C6, 4 MB.
+3. Press **RESET**.
+
+The merged image overwrites the saved settings, so set up Wi-Fi and location again afterwards. Older release files don't include OTA; build a new one.
+
+`./scripts/merge-firmware.sh` builds and copies the merged image to `release/plane-radar-v3.bin`.
+
+### Update over the air (OTA)
+
+1. Optional: change `kFirmwareVersion` in `include/config.h` so you can confirm the update.
+2. Build the project.
+3. On a device on the same Wi-Fi, open **`http://plane-radar.local`** (or the radar's IP address).
+4. Under **Upload new firmware**, choose `.pio/build/xiao_c6/firmware.bin`. The `.pio` folder is hidden on macOS and Linux; in the file picker press **Cmd+Shift+.** (Mac) or **Ctrl+H** (Linux).
+5. Press **Upload firmware**. Keep the radar powered and the page open.
+6. The radar restarts, and the page shows the version now running.
+
+Do **not** upload `firmware-merged.bin`; the radar rejects it. A failed or interrupted upload leaves the current firmware in place.
+
+A file that uploads correctly but crashes, or breaks Wi-Fi or the web page, has to be fixed over USB. There is no guaranteed automatic rollback.
 
 ## First run
 
@@ -62,6 +124,7 @@ The original firmware defaulted to a 10 km ring centred on Amsterdam. Away from 
 - **Wi-Fi** — scan, signal strength, change network
 - **Your location** — type or paste coordinates, search a town, or estimate from your internet address
 - **Radar display** — range, km/miles, aircraft model, altitude, speed, number of labels, runways, aircraft on the ground, data source, Wi-Fi transmit power, red/blue swap, screen brightness
+- **Upload new firmware** — update over Wi-Fi with `firmware.bin`
 - **Device** — restart, erase
 
 If aircraft show as blue rather than red, toggle **Swap red and blue**.
@@ -84,12 +147,19 @@ If aircraft show as blue rather than red, toggle **Swap red and blue**.
 - Modified to make it work with a Xiao Seeed Studio ESP32-C6
 - Modified to work with a 2.1" TFT round GC9B72 display
 - Added option to dim display
-- Added toggle to show Altitide, Speed, Aircraft model in the settings page
+- Added toggle to show Altitude, Speed, Aircraft model in the settings page
 
+
+## What's new in 2.1.0
+
+- OTA updates from the settings page
+- Two app slots in `partitions/plane_radar.csv`
+- Uploads are checked to be an ESP32-C6 app image and verified before use
+- Aircraft updates pause while firmware uploads
 
 ## Wiring
 
-| Display | ESP32-C6 | Lable |
+| Display | ESP32-C6 | Label |
 |---------|----------|-------|
 | VCC | 3V3 |
 | GND | GND |
@@ -100,15 +170,6 @@ If aircraft show as blue rather than red, toggle **Swap red and blue**.
 | SCL (SCLK) | GPIO 23 | D5
 | BL | GPIO 21 | D3
 
-## Build
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install platformio
-.venv/bin/pio run                 # compile
-./scripts/merge-firmware.sh       # writes release/plane-radar-v2.0.1.bin
-.venv/bin/pio device monitor      # serial log, 115200 baud
-```
-
 ## Data and privacy
 
-Aircraft data comes from [adsb.fi](https://opendata.adsb.fi/) and [adsb.lol](https://adsb.lol/); your coordinates are sent to them with each request. The first-run location estimate asks ip-api.com. Place search on the settings page runs in your browser against open-meteo.com. The settings page has no password: anyone on your Wi-Fi can open it.
+Aircraft data comes from [adsb.fi](https://opendata.adsb.fi/) and [adsb.lol](https://adsb.lol/); your coordinates are sent to them with each request. The first-run location estimate asks ip-api.com. Place search on the settings page runs in your browser against open-meteo.com. The settings page has no password: anyone on your Wi-Fi (or the setup network) can open it, change settings and upload firmware.

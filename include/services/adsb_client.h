@@ -66,6 +66,8 @@ using RadiusFn = float (*)();
 void startTask(RadiusFn radius_km);
 /** Poll again right away (after a range/location/source change). */
 void requestRefresh();
+/** Hold off polling (during a firmware upload). */
+void setPaused(bool paused);
 
 /**
  * Copy the current aircraft into `out` (up to `max_out`), nearest first, and

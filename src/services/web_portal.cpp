@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 #include <DNSServer.h>
+#include <Update.h>
 #include <WebServer.h>
 #include <WiFi.h>
 
@@ -44,7 +45,7 @@ bool s_routes_ready = false;
 bool s_running = false;
 bool s_captive = false;
 
-constexpr uint32_t kTaskStackBytes = 8192;
+constexpr uint32_t kTaskStackBytes = 10240;
 TaskHandle_t s_task = nullptr;
 /** Held while a request is being served, and by start()/stop(). */
 SemaphoreHandle_t s_lock = nullptr;
@@ -434,6 +435,106 @@ void handleFactoryReset() {
   sendOk();
 }
 
+// ---------- over-the-air firmware update ----------
+
+/** Read by the main loop, written by the server task. */
+volatile int s_ota_percent = -1;
+size_t s_ota_size = 0;
+size_t s_ota_received = 0;
+bool s_ota_ok = false;
+const char* s_ota_error = nullptr;
+
+void otaEnd() {
+  s_ota_percent = -1;
+  services::adsb::setPaused(false);
+}
+
+void otaFail(const char* message) {
+  Serial.printf("OTA: %s (%s)\n", message, Update.errorString());
+  s_ota_error = message;
+  if (Update.isRunning()) {
+    Update.abort();
+  }
+  otaEnd();
+}
+
+/** An ESP32-C6 application image, not a merged image or another chip's. */
+bool isAppImage(const uint8_t* d, size_t len) {
+  constexpr uint8_t kAppDescMagic[] = {0x32, 0x54, 0xCD, 0xAB};
+  return len >= 36 && d[0] == 0xE9 && d[12] == 0x0D && d[13] == 0x00 &&
+         memcmp(d + 32, kAppDescMagic, sizeof(kAppDescMagic)) == 0;
+}
+
+/** Called for each piece of the uploaded file. */
+void handleUpdateData() {
+  // A non-multipart POST also lands here, with no upload object to read.
+  if (!s_server.header("Content-Type").startsWith("multipart/")) {
+    return;
+  }
+  HTTPUpload& up = s_server.upload();
+  if (up.status == UPLOAD_FILE_START) {
+    s_ota_ok = false;
+    s_ota_error = nullptr;
+    s_ota_received = 0;
+    // Only our page sends this header. It also stops other websites from
+    // pushing firmware through a visitor's browser.
+    s_ota_size = strtoul(s_server.header("X-Firmware-Size").c_str(), nullptr, 10);
+    if (s_ota_size == 0) {
+      s_ota_error = "Upload from the radar's own web page.";
+      return;
+    }
+    services::adsb::setPaused(true);
+    s_ota_percent = 0;
+    if (!Update.begin(s_ota_size, U_FLASH)) {
+      otaFail("The file doesn't fit in the update slot.");
+    }
+  } else if (up.status == UPLOAD_FILE_WRITE) {
+    if (s_ota_error != nullptr || !Update.isRunning()) {
+      return;
+    }
+    if (s_ota_received == 0 && !isAppImage(up.buf, up.currentSize)) {
+      otaFail("Wrong file. Choose firmware.bin, not firmware-merged.bin.");
+      return;
+    }
+    if (Update.write(up.buf, up.currentSize) != up.currentSize) {
+      otaFail("Writing to flash failed.");
+      return;
+    }
+    s_ota_received += up.currentSize;
+    s_ota_percent = static_cast<int>(s_ota_received * 100ULL / s_ota_size);
+  } else if (up.status == UPLOAD_FILE_END) {
+    if (s_ota_error != nullptr || !Update.isRunning()) {
+      return;
+    }
+    // Fails if bytes are missing or the image doesn't verify.
+    if (Update.end()) {
+      s_ota_ok = true;
+      Serial.printf("OTA: %u bytes written\n",
+                    static_cast<unsigned>(s_ota_received));
+      otaEnd();
+    } else {
+      otaFail("The firmware didn't pass verification.");
+    }
+  } else if (up.status == UPLOAD_FILE_ABORTED) {
+    otaFail("The upload was interrupted.");
+  }
+}
+
+/** Replies once the whole request has been read. */
+void handleUpdateDone() {
+  if (s_ota_ok) {
+    s_ota_ok = false;
+    sendOk();
+    net::queueRestart();
+    return;
+  }
+  if (Update.isRunning()) {
+    otaFail("The upload was incomplete.");
+  }
+  sendError(400, s_ota_error != nullptr ? s_ota_error : "No firmware received.");
+  s_ota_error = nullptr;
+}
+
 /** True when the request was aimed at this device rather than a probe URL. */
 bool hostIsUs() {
   const String host = s_server.hostHeader();
@@ -467,6 +568,9 @@ void registerRoutes() {
   s_server.on("/api/locate", HTTP_POST, handleLocate);
   s_server.on("/api/restart", HTTP_POST, handleRestart);
   s_server.on("/api/factory-reset", HTTP_POST, handleFactoryReset);
+  s_server.on("/api/update", HTTP_POST, handleUpdateDone, handleUpdateData);
+  static const char* kHeaders[] = {"X-Firmware-Size", "Content-Type"};
+  s_server.collectHeaders(kHeaders, 2);
   s_server.onNotFound(handleNotFound);
   s_routes_ready = true;
 }
@@ -496,6 +600,8 @@ void ensureTask() {
 }
 
 }  // namespace
+
+int updateProgress() { return s_ota_percent; }
 
 void start(bool captive) {
   stop();

@@ -68,6 +68,8 @@ button.danger{color:var(--red)}
 button.armed{background:var(--red);border-color:var(--red);color:#2a0600}
 button:disabled{opacity:.5;cursor:default}
 .wide{width:100%}
+input[type=file]{width:100%;font:inherit;color:var(--dim);margin-bottom:10px}
+progress{width:100%;height:10px;margin-top:12px;accent-color:var(--green)}
 .nets{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .nets:empty{display:none}
 .nets button{display:flex;width:100%;align-items:center;gap:10px;border:0;border-radius:0;
@@ -212,6 +214,15 @@ body.portal #wifi{order:-1}
   <input type="range" id="bright" min="10" max="100" step="5" value="100">
 </section>
 
+<section id="firmware" aria-labelledby="h-fw">
+  <h2 id="h-fw">Upload new firmware</h2>
+  <p class="hint">Choose the <b>firmware.bin</b> that PlatformIO builds in .pio/build/xiao_c6. Your Wi-Fi, location and settings are kept.</p>
+  <input type="file" id="fw-file" accept=".bin" aria-label="Firmware file">
+  <button type="button" class="primary wide" id="fw-send">Upload firmware</button>
+  <progress id="fw-bar" max="100" value="0" aria-label="Upload progress" hidden></progress>
+  <p class="msg" id="fw-msg" role="status"></p>
+</section>
+
 <section id="device" aria-labelledby="h-device">
   <h2 id="h-device">Device</h2>
   <p class="hint" id="dev-info"></p>
@@ -233,7 +244,7 @@ body.portal #wifi{order:-1}
 (function(){
 "use strict";
 var $=function(id){return document.getElementById(id)};
-var status=null, settings=null, dirty=false, locApprox=false, gone=0, pollTimer=0, scanTimer=0;
+var status=null, settings=null, dirty=false, locApprox=false, gone=0, pollTimer=0, scanTimer=0, uploading=false;
 var KM_PER_MI=1.609344, COVER=4/3*118/107;   // ring-3 distance -> edge of the screen
 
 function api(path,body){
@@ -338,6 +349,7 @@ function renderStatus(st){
 }
 function poll(){
   clearTimeout(pollTimer);
+  if(uploading)return;
   api("/api/status").then(function(st){gone=0;renderStatus(st)},function(){
     if(++gone>=3){var c=$("chip");c.className="chip bad";text(c,"No reply");
       text($("sub"),"Can't reach the radar. Is this device on the same Wi-Fi?")}
@@ -488,6 +500,44 @@ $("erase").addEventListener("click",function(){
     setTimeout(function(){b.classList.remove("armed");text(b,"Erase everything");msg("dev-msg")},6000);return}
   api("/api/factory-reset",{go:1}).then(function(){msg("dev-msg","info","Erased. The radar restarts in setup mode: join the PlaneRadar-Setup network to start again.")},
     function(e){msg("dev-msg","bad",e.message)})
+});
+
+/* ---------- firmware update ---------- */
+function fwDone(kind,t){
+  uploading=false;$("fw-send").disabled=false;$("fw-bar").hidden=true;
+  msg("fw-msg",kind,t);poll()
+}
+function fwWait(tries){
+  // A small uptime means the radar has restarted since the upload.
+  setTimeout(function(){
+    api("/api/status").then(function(st){
+      if(st.uptime_s<tries*3+10){fwDone("ok","Update installed. Now running firmware "+st.fw+".");$("fw-file").value=""}
+      else if(tries<30)fwWait(tries+1);
+      else fwDone("bad","The radar didn't restart. Unplug it, plug it back in and check the version below.")
+    },function(){
+      if(tries<30)fwWait(tries+1);
+      else fwDone("bad","Lost contact with the radar. Check its screen for the address, then reload this page.")})
+  },3000)
+}
+$("fw-send").addEventListener("click",function(){
+  var file=$("fw-file").files[0];
+  if(!file){msg("fw-msg","bad","Choose a firmware.bin file first.");return}
+  var data=new FormData(),x=new XMLHttpRequest(),bar=$("fw-bar");
+  data.append("firmware",file);
+  uploading=true;clearTimeout(pollTimer);
+  this.disabled=true;bar.hidden=false;bar.value=0;
+  msg("fw-msg","info","Uploading. Keep this page open and the radar powered.");
+  x.open("POST","/api/update");
+  x.setRequestHeader("X-Firmware-Size",file.size);
+  x.timeout=180000;
+  x.upload.onprogress=function(e){if(e.lengthComputable)bar.value=e.loaded/e.total*100};
+  x.onload=function(){
+    var j={};try{j=JSON.parse(x.responseText)}catch(e){}
+    if(x.status===200&&j.ok){msg("fw-msg","info","Uploaded. The radar is restarting…");fwWait(1)}
+    else fwDone("bad",j.error||"The update failed ("+x.status+").")
+  };
+  x.onerror=x.ontimeout=function(){fwDone("bad","The connection dropped. The old firmware is still installed, so try again.")};
+  x.send(data)
 });
 
 document.addEventListener("visibilitychange",function(){if(!document.hidden)poll()});
